@@ -1,0 +1,37 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+from app.routers import analytics, invoices
+
+
+settings = get_settings()
+
+app = FastAPI(
+    title="AuditOps API",
+    description="Enterprise AI Invoice & Contract Compliance Auditor (Hybrid Intelligence)",
+    version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(invoices.router)
+app.include_router(analytics.router)
+
+
+@app.get("/api/health", tags=["Health"])
+def health_check():
+    cfg = get_settings()
+    return {
+        "status": "ok",
+        "service": "auditops-backend",
+        "gemini_model": cfg.gemini_model,
+        "gemini_configured": cfg.gemini_configured,
+        "supabase_configured": cfg.supabase_configured,
+    }
