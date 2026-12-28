@@ -10,7 +10,6 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
 } from 'lucide-react'
 import {
@@ -38,34 +37,34 @@ import {
 } from '../components/ui'
 
 const STATUS_COLORS = {
-  AUTO_APPROVED_READY: '#10b981',
-  APPROVED: '#38bdf8',
-  NEEDS_REVIEW: '#f59e0b',
-  REJECTED: '#f43f5e',
-  PENDING: '#94a3b8',
+  AUTO_APPROVED_READY: '#34d399',
+  APPROVED: '#e4e4e7',
+  NEEDS_REVIEW: '#fbbf24',
+  REJECTED: '#fb7185',
+  PENDING: '#71717a',
 }
 
 const FLAG_BAR_COLORS = {
-  MATH_ERROR: '#f43f5e',
-  DUPLICATE: '#fb7185',
-  PO_EXCEEDED: '#f97316',
-  GST_INVALID: '#f59e0b',
-  CONTRACT_VIOLATION: '#818cf8',
+  MATH_ERROR: '#fb7185',
+  DUPLICATE: '#f43f5e',
+  PO_EXCEEDED: '#f59e0b',
+  GST_INVALID: '#d4c29a',
+  CONTRACT_VIOLATION: '#a1a1aa',
 }
 
 function GlassTooltip({ active, payload, label, suffix = '' }) {
   if (!active || !payload?.length) return null
   return (
-    <div className="rounded-xl border border-slate-700/80 bg-[#070b14]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-xl">
-      {label && <div className="mb-1.5 font-semibold text-slate-200">{label}</div>}
+    <div className="rounded-xl border border-white/12 bg-[#0a0a0d]/95 px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur-xl">
+      {label && <div className="mb-1.5 font-medium text-zinc-200">{label}</div>}
       {payload.map((entry, idx) => (
-        <div key={idx} className="flex items-center gap-2 text-slate-100">
+        <div key={idx} className="flex items-center gap-2 text-zinc-100">
           <span
             className="h-2 w-2 rounded-full"
-            style={{ backgroundColor: entry.color || entry.payload?.fill || '#38bdf8' }}
+            style={{ backgroundColor: entry.color || entry.payload?.fill || '#d4c29a' }}
           />
-          <span className="text-slate-400">{entry.name}:</span>
-          <span className="font-mono font-bold tabular-nums">
+          <span className="text-zinc-400">{entry.name}:</span>
+          <span className="font-mono font-semibold tabular-nums">
             {entry.value}
             {suffix}
           </span>
@@ -105,45 +104,41 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
       title: 'Invoices Audited',
       numValue: summary?.total_audited || 0,
       format: (v) => String(Math.round(v)),
-      subtitle: 'Processed via Hybrid AI pipeline',
+      subtitle: 'Hybrid AI + rule pipeline',
       icon: FileCheck2,
-      iconStyle: 'text-sky-300 bg-sky-500/14 border-sky-400/25',
-      spotColor: 'rgba(56, 189, 248, 0.16)',
-      barColor: 'from-sky-400 to-indigo-500',
+      iconTone: 'text-zinc-200',
+      valueTone: 'text-white',
     },
     {
       title: 'Overbilling Blocked',
       numValue: summary?.overbilling_blocked_inr || 0,
       format: (v) => formatINR(Math.round(v)),
       subtitle: summary
-        ? `PO overage ${formatINR(summary.po_overage_inr)} · Dup ${formatINR(summary.duplicate_blocked_inr)}`
-        : 'PO cap breaches & duplicate claims',
+        ? `PO ${formatINR(summary.po_overage_inr)} · Dup ${formatINR(summary.duplicate_blocked_inr)}`
+        : 'PO overages & duplicate claims',
       icon: ShieldAlert,
-      iconStyle: 'text-emerald-300 bg-emerald-500/14 border-emerald-400/25',
-      spotColor: 'rgba(16, 185, 129, 0.15)',
-      barColor: 'from-emerald-400 to-teal-500',
+      iconTone: 'text-emerald-400',
+      valueTone: 'text-emerald-300',
     },
     {
       title: 'Flagged Ratio',
       numValue: summary?.flagged_ratio || 0,
       format: (v) => `${v.toFixed(1)}%`,
       subtitle: summary
-        ? `${summary.flagged_count} of ${summary.total_audited} invoices escalated`
+        ? `${summary.flagged_count} of ${summary.total_audited} escalated`
         : 'Routed to HITL review desk',
       icon: AlertTriangle,
-      iconStyle: 'text-amber-300 bg-amber-500/14 border-amber-400/25',
-      spotColor: 'rgba(245, 158, 11, 0.15)',
-      barColor: 'from-amber-400 to-orange-500',
+      iconTone: 'text-amber-400',
+      valueTone: 'text-white',
     },
     {
       title: 'Avg Audit Time',
       numValue: summary?.avg_audit_time_ms || 0,
       format: (v) => formatDuration(v),
-      subtitle: 'PyMuPDF + Gemini + Rule Engine',
+      subtitle: 'PyMuPDF · Gemini · Rules',
       icon: Clock,
-      iconStyle: 'text-indigo-300 bg-indigo-500/14 border-indigo-400/25',
-      spotColor: 'rgba(99, 102, 241, 0.16)',
-      barColor: 'from-indigo-400 to-violet-500',
+      iconTone: 'text-[#d4c29a]',
+      valueTone: 'text-white',
     },
   ]
 
@@ -162,46 +157,42 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
       variants={STAGGER_CONTAINER}
       initial="hidden"
       animate="show"
-      className="space-y-6"
+      className="space-y-5"
     >
-      {/* Executive Command Hero */}
-      <motion.div
-        variants={STAGGER_ITEM}
-        className="hero-surface p-6 sm:p-7"
-      >
+      {/* Quiet Luxury Hero Header */}
+      <motion.div variants={STAGGER_ITEM} className="hero-surface px-6 py-6 sm:px-7">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
+            <div className="inline-flex items-center gap-2 text-[11px] font-medium text-emerald-400">
               <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Live Accounts Payable Guardrail
+              <span className="uppercase tracking-[0.12em]">Live Accounts Payable Guardrail</span>
             </div>
-            <h1 className="mt-3 text-2xl font-extrabold tracking-[-0.03em] text-white sm:text-3xl lg:text-[34px] lg:leading-tight">
+            <h1 className="mt-2.5 text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl lg:text-[32px]">
               Financial Compliance Command Center
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Real-time verification of Indian GST invoices against Purchase Orders, deterministic
-              arithmetic, duplicate ledgers, and Gemini semantic contract clause audits.
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-400">
+              Automated Indian GST invoice verification pairing deterministic Python controls
+              with semantic Gemini contract clause intelligence.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
               onClick={fetchSummary}
               disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/70 px-4 py-2.5 text-xs font-semibold text-slate-200 backdrop-blur transition hover:border-slate-500 hover:text-white disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.06] disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Sync Metrics
+              Sync
             </motion.button>
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => onNavigate('upload')}
-              className="btn-premium inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold text-white"
+              className="btn-premium inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
             >
-              <Sparkles className="h-3.5 w-3.5" />
               Audit New Invoice
               <ArrowUpRight className="h-3.5 w-3.5" />
             </motion.button>
@@ -212,17 +203,17 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
       {error && (
         <motion.div
           variants={STAGGER_ITEM}
-          className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
+          className="flex items-start gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] px-4 py-3 text-sm text-amber-200"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
           <div>
-            <p className="font-semibold">Backend connection notice</p>
+            <p className="font-medium">Backend connection notice</p>
             <p className="mt-0.5 text-xs text-amber-200/80">{error}</p>
           </div>
         </motion.div>
       )}
 
-      {/* 4 Spotlight KPI Cards */}
+      {/* 4 Luxury Minimal KPI Cards */}
       <motion.div
         variants={STAGGER_ITEM}
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -232,58 +223,54 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
           return (
             <SpotlightCard
               key={kpi.title}
-              spotColor={kpi.spotColor}
-              whileHover={{ y: -3 }}
+              whileHover={{ y: -2 }}
               transition={{ duration: 0.22, ease: EASE_PREMIUM }}
               className="p-5"
             >
-              <div className="flex items-start justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-400">
+              <div className="flex items-center justify-between">
+                <p className="text-[10.5px] font-medium uppercase tracking-[0.11em] text-zinc-500">
                   {kpi.title}
                 </p>
-                <div className={`rounded-xl border p-2 ${kpi.iconStyle}`}>
-                  <Icon className="h-4 w-4" />
-                </div>
+                <Icon className={`h-4 w-4 ${kpi.iconTone}`} strokeWidth={1.75} />
               </div>
 
-              <div className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-white tabular-nums">
+              <div
+                className={`mt-4 text-[30px] font-semibold tracking-[-0.04em] tabular-nums leading-none ${kpi.valueTone}`}
+              >
                 {loading ? (
-                  <div className="skeleton-shimmer h-9 w-28 rounded-lg" />
+                  <div className="skeleton-shimmer h-8 w-28 rounded-md" />
                 ) : (
                   <AnimatedNumber value={kpi.numValue} format={kpi.format} />
                 )}
               </div>
 
-              <p className="mt-2 truncate text-xs text-slate-400">{kpi.subtitle}</p>
-              <div className={`mt-4 h-0.5 w-12 rounded-full bg-gradient-to-r ${kpi.barColor} opacity-80`} />
+              <p className="mt-3 truncate text-[11.5px] text-zinc-500">{kpi.subtitle}</p>
             </SpotlightCard>
           )
         })}
       </motion.div>
 
       {/* Primary Charts Row */}
-      <motion.div variants={STAGGER_ITEM} className="grid gap-5 lg:grid-cols-5">
-        <SpotlightCard className="p-5 lg:col-span-3" spotColor="rgba(99,102,241,0.1)">
-          <div className="mb-5 flex items-center justify-between">
+      <motion.div variants={STAGGER_ITEM} className="grid gap-4 lg:grid-cols-5">
+        <SpotlightCard className="p-5 lg:col-span-3">
+          <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold tracking-tight text-white">
+              <h2 className="text-[13.5px] font-semibold tracking-tight text-white">
                 Findings by Violation Type
               </h2>
-              <p className="mt-0.5 text-xs text-slate-400">
-                Distribution across deterministic Rule Engine &amp; AI Clause Audit flags
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Rule engine &amp; AI clause audit detections
               </p>
             </div>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400">
-              <TrendingUp className="h-4 w-4" />
-            </div>
+            <TrendingUp className="h-4 w-4 text-zinc-600" strokeWidth={1.75} />
           </div>
 
-          <div className="h-[290px] w-full">
+          <div className="h-[248px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={flagsData} margin={{ top: 10, right: 12, left: -18, bottom: 8 }}>
+              <BarChart data={flagsData} margin={{ top: 8, right: 8, left: -20, bottom: 4 }}>
                 <defs>
                   {flagsData.map((entry) => {
-                    const color = FLAG_BAR_COLORS[entry.flag_type] || '#38bdf8'
+                    const color = FLAG_BAR_COLORS[entry.flag_type] || '#d4c29a'
                     return (
                       <linearGradient
                         key={entry.flag_type}
@@ -293,32 +280,32 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
                         x2="0"
                         y2="1"
                       >
-                        <stop offset="0%" stopColor={color} stopOpacity={1} />
-                        <stop offset="100%" stopColor={color} stopOpacity={0.35} />
+                        <stop offset="0%" stopColor={color} stopOpacity={0.95} />
+                        <stop offset="100%" stopColor={color} stopOpacity={0.18} />
                       </linearGradient>
                     )
                   })}
                 </defs>
-                <CartesianGrid stroke="rgba(148,163,184,0.08)" strokeDasharray="3 4" vertical={false} />
+                <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
                 <XAxis
                   dataKey="type"
-                  tick={{ fill: '#94a3b8', fontSize: 11 }}
-                  axisLine={{ stroke: 'rgba(148,163,184,0.14)' }}
+                  tick={{ fill: '#71717a', fontSize: 10.5 }}
+                  axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
                   tickLine={false}
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fill: '#94a3b8', fontSize: 11 }}
+                  tick={{ fill: '#71717a', fontSize: 10.5 }}
                   axisLine={false}
                   tickLine={false}
                 />
-                <Tooltip content={<GlassTooltip />} cursor={{ fill: 'rgba(56,189,248,0.05)' }} />
+                <Tooltip content={<GlassTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
                 <Bar
                   dataKey="count"
                   name="Flags"
-                  radius={[8, 8, 2, 2]}
-                  maxBarSize={48}
-                  animationDuration={900}
+                  radius={[5, 5, 0, 0]}
+                  maxBarSize={42}
+                  animationDuration={850}
                 >
                   {flagsData.map((entry) => (
                     <Cell
@@ -332,22 +319,20 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
           </div>
         </SpotlightCard>
 
-        <SpotlightCard className="flex flex-col p-5 lg:col-span-2" spotColor="rgba(16,185,129,0.1)">
-          <div className="mb-4 flex items-center justify-between">
+        <SpotlightCard className="flex flex-col p-5 lg:col-span-2">
+          <div className="mb-3 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold tracking-tight text-white">
+              <h2 className="text-[13.5px] font-semibold tracking-tight text-white">
                 Compliance Status Split
               </h2>
-              <p className="mt-0.5 text-xs text-slate-400">Live workflow state breakdown</p>
+              <p className="mt-0.5 text-xs text-zinc-500">Current workflow distribution</p>
             </div>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/60 text-slate-400">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
+            <ShieldCheck className="h-4 w-4 text-zinc-600" strokeWidth={1.75} />
           </div>
 
           {summary?.status_breakdown?.length ? (
             <>
-              <div className="relative h-[220px] w-full">
+              <div className="relative h-[185px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -356,17 +341,17 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={62}
-                      outerRadius={90}
-                      paddingAngle={4}
-                      stroke="rgba(6,9,17,0.8)"
+                      innerRadius={56}
+                      outerRadius={78}
+                      paddingAngle={3}
+                      stroke="rgba(5,5,7,0.9)"
                       strokeWidth={2}
-                      animationDuration={900}
+                      animationDuration={850}
                     >
                       {summary.status_breakdown.map((entry) => (
                         <Cell
                           key={entry.status}
-                          fill={STATUS_COLORS[entry.status] || '#64748b'}
+                          fill={STATUS_COLORS[entry.status] || '#71717a'}
                         />
                       ))}
                     </Pie>
@@ -374,29 +359,29 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-3xl font-extrabold text-white tabular-nums">
+                  <span className="text-2xl font-semibold text-white tabular-nums">
                     {summary.total_audited}
                   </span>
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                  <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-zinc-500">
                     Total
                   </span>
                 </div>
               </div>
 
-              <div className="mt-auto grid grid-cols-2 gap-2 pt-2">
+              <div className="mt-auto grid grid-cols-2 gap-1.5 pt-2">
                 {summary.status_breakdown.map((item) => (
                   <div
                     key={item.status}
-                    className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-950/45 px-3 py-2 text-xs"
+                    className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[11px]"
                   >
-                    <span className="flex items-center gap-2 text-slate-300">
+                    <span className="flex items-center gap-2 text-zinc-400">
                       <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: STATUS_COLORS[item.status] || '#64748b' }}
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: STATUS_COLORS[item.status] || '#71717a' }}
                       />
                       {item.name}
                     </span>
-                    <span className="font-mono font-bold text-white tabular-nums">
+                    <span className="font-mono font-semibold text-zinc-100 tabular-nums">
                       {item.value}
                     </span>
                   </div>
@@ -404,52 +389,52 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
               </div>
             </>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-800/90 bg-slate-950/30 px-6 py-10 text-center">
-              <FileCheck2 className="h-8 w-8 text-slate-600" />
-              <p className="mt-3 text-sm font-semibold text-slate-300">No audits yet</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Upload your demo PDFs to unlock live status distribution metrics.
+            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] bg-white/[0.015] px-6 py-8 text-center">
+              <FileCheck2 className="h-7 w-7 text-zinc-600" />
+              <p className="mt-2.5 text-xs font-medium text-zinc-300">No audits yet</p>
+              <p className="mt-1 text-[11px] text-zinc-500">
+                Upload demo invoices to populate live breakdown charts.
               </p>
             </div>
           )}
         </SpotlightCard>
       </motion.div>
 
-      {/* Risk Trend Area Chart (when data exists) */}
+      {/* Risk Trend Trajectory */}
       {riskTrendData.length > 0 && (
         <motion.div variants={STAGGER_ITEM}>
-          <SpotlightCard className="p-5" spotColor="rgba(56,189,248,0.1)">
+          <SpotlightCard className="p-5">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold tracking-tight text-white">
-                  Invoice Risk Score Trajectory
+                <h2 className="text-[13.5px] font-semibold tracking-tight text-white">
+                  Risk Score Trajectory
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  Sequential risk scores (0–100) across the latest audited invoices
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  Sequential risk index across recent invoices (0–100)
                 </p>
               </div>
-              <Activity className="h-4 w-4 text-sky-400" />
+              <Activity className="h-4 w-4 text-[#d4c29a]" strokeWidth={1.75} />
             </div>
 
-            <div className="h-48 w-full">
+            <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={riskTrendData} margin={{ top: 8, right: 16, left: -20, bottom: 0 }}>
+                <AreaChart data={riskTrendData} margin={{ top: 6, right: 14, left: -20, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="riskFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#6366f1" stopOpacity={0.02} />
+                    <linearGradient id="riskChampagne" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#d4c29a" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#d4c29a" stopOpacity={0.01} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid stroke="rgba(148,163,184,0.08)" strokeDasharray="3 4" vertical={false} />
+                  <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
                   <XAxis
                     dataKey="label"
-                    tick={{ fill: '#94a3b8', fontSize: 11 }}
-                    axisLine={{ stroke: 'rgba(148,163,184,0.14)' }}
+                    tick={{ fill: '#71717a', fontSize: 10.5 }}
+                    axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
                     tickLine={false}
                   />
                   <YAxis
                     domain={[0, 100]}
-                    tick={{ fill: '#94a3b8', fontSize: 11 }}
+                    tick={{ fill: '#71717a', fontSize: 10.5 }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -458,11 +443,11 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
                     type="monotone"
                     dataKey="risk_score"
                     name="Risk Score"
-                    stroke="#38bdf8"
-                    strokeWidth={2.5}
+                    stroke="#d4c29a"
+                    strokeWidth={2}
                     fillOpacity={1}
-                    fill="url(#riskFill)"
-                    activeDot={{ r: 5, fill: '#38bdf8', stroke: '#060911', strokeWidth: 2 }}
+                    fill="url(#riskChampagne)"
+                    activeDot={{ r: 4.5, fill: '#f4f4f5', stroke: '#d4c29a', strokeWidth: 2 }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -471,20 +456,20 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
         </motion.div>
       )}
 
-      {/* Recent Audited Invoices Table */}
+      {/* Recent Audited Invoices Ledger */}
       <motion.div variants={STAGGER_ITEM} className="panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-800/70 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-6 py-4">
           <div>
-            <h2 className="text-sm font-bold tracking-tight text-white">
+            <h2 className="text-[13.5px] font-semibold tracking-tight text-white">
               Recent Audited Invoices
             </h2>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Select any record to inspect inside the split-screen HITL Review Queue
+            <p className="mt-0.5 text-xs text-zinc-500">
+              Click any entry to inspect inside the split-screen Review Queue
             </p>
           </div>
           <button
             onClick={() => onNavigate('review')}
-            className="inline-flex items-center gap-1 rounded-lg border border-sky-500/25 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/20"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.09] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.06]"
           >
             Open Queue
             <ChevronRight className="h-3.5 w-3.5" />
@@ -494,8 +479,8 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-800/70 bg-slate-950/30 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">
-                <th className="px-6 py-3">Invoice #</th>
+              <tr className="border-b border-white/[0.055] bg-black/25 text-[10px] font-medium uppercase tracking-[0.11em] text-zinc-500">
+                <th className="px-6 py-3">Invoice</th>
                 <th className="px-5 py-3">Vendor</th>
                 <th className="px-5 py-3">Amount</th>
                 <th className="px-5 py-3">Risk Index</th>
@@ -504,32 +489,32 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
                 <th className="px-6 py-3 text-right">Audited</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/50">
+            <tbody className="divide-y divide-white/[0.045]">
               {summary?.recent_invoices?.length ? (
                 summary.recent_invoices.map((inv) => {
                   const score = Number(inv.risk_score || 0)
                   const barColor =
-                    score >= 60 ? 'bg-rose-500' : score >= 25 ? 'bg-amber-400' : 'bg-emerald-400'
+                    score >= 60 ? 'bg-rose-400' : score >= 25 ? 'bg-amber-400' : 'bg-emerald-400'
                   const textColor =
-                    score >= 60 ? 'text-rose-400' : score >= 25 ? 'text-amber-300' : 'text-emerald-400'
+                    score >= 60 ? 'text-rose-300' : score >= 25 ? 'text-amber-300' : 'text-emerald-300'
                   return (
                     <tr
                       key={inv.id}
                       onClick={() => onSelectInvoice(inv.id)}
-                      className="group cursor-pointer transition-colors hover:bg-sky-500/[0.05]"
+                      className="group cursor-pointer transition-colors hover:bg-white/[0.03]"
                     >
-                      <td className="px-6 py-4 font-mono text-xs font-semibold text-sky-300">
+                      <td className="px-6 py-3.5 font-mono text-xs font-medium text-zinc-100">
                         {inv.invoice_number || '—'}
                       </td>
-                      <td className="px-5 py-4 text-[13px] font-medium text-slate-200">
+                      <td className="px-5 py-3.5 text-[13px] text-zinc-300">
                         {inv.vendor_name || '—'}
                       </td>
-                      <td className="px-5 py-4 font-mono text-xs font-bold text-white tabular-nums">
+                      <td className="px-5 py-3.5 font-mono text-xs font-medium text-white tabular-nums">
                         {formatINR(inv.grand_total)}
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-800">
+                          <div className="h-[3px] w-16 overflow-hidden rounded-full bg-white/[0.08]">
                             <motion.div
                               initial={{ width: 0 }}
                               animate={{ width: `${Math.min(100, score)}%` }}
@@ -537,21 +522,21 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
                               className={`h-full rounded-full ${barColor}`}
                             />
                           </div>
-                          <span className={`font-mono text-xs font-bold tabular-nums ${textColor}`}>
+                          <span className={`font-mono text-xs font-semibold tabular-nums ${textColor}`}>
                             {score}
                           </span>
                         </div>
                       </td>
-                      <td className="px-5 py-4 font-mono text-xs text-slate-300 tabular-nums">
+                      <td className="px-5 py-3.5 font-mono text-xs text-zinc-400 tabular-nums">
                         {(inv.audit_flags || []).length}
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-3.5">
                         <StatusPill status={inv.status} />
                       </td>
-                      <td className="px-6 py-4 text-right text-xs text-slate-400 tabular-nums">
+                      <td className="px-6 py-3.5 text-right text-xs text-zinc-500 tabular-nums">
                         <span className="inline-flex items-center gap-2">
                           {formatDateTime(inv.created_at)}
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-600 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-400" />
+                          <ChevronRight className="h-3.5 w-3.5 text-zinc-700 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" />
                         </span>
                       </td>
                     </tr>
@@ -559,11 +544,11 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
                 })
               ) : (
                 <tr>
-                  <td colSpan={7} className="px-6 py-14 text-center text-sm text-slate-500">
-                    No audit records found yet. Launch your first scan in{' '}
+                  <td colSpan={7} className="px-6 py-14 text-center text-sm text-zinc-500">
+                    No audit records yet. Start your first scan in{' '}
                     <button
                       onClick={() => onNavigate('upload')}
-                      className="font-semibold text-sky-400 hover:text-sky-300"
+                      className="font-medium text-zinc-200 underline decoration-zinc-600 underline-offset-4 hover:text-white"
                     >
                       Upload &amp; Audit
                     </button>
