@@ -54,6 +54,46 @@ def _handle_gemini_exception(exc: Exception, stage: str) -> None:
     ) from exc
 
 
+def _is_unavailable_error(exc: Exception) -> bool:
+    if isinstance(exc, APIError) and getattr(exc, "code", None) in (500, 503):
+        return True
+    msg = str(exc).upper()
+    return "503" in msg or "UNAVAILABLE" in msg or "HIGH DEMAND" in msg
+
+
+def _generate_with_fallback(
+    client: genai.Client,
+    primary_model: str,
+    contents: Any,
+    config: types.GenerateContentConfig,
+    stage: str,
+):
+    fallback_models = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    candidates = [primary_model] + [m for m in fallback_models if m != primary_model]
+
+    last_exc: Exception | None = None
+    for idx, model_name in enumerate(candidates):
+        try:
+            return client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=config,
+            )
+        except Exception as exc:
+            last_exc = exc
+            if _is_rate_limit_error(exc):
+                raise GeminiRateLimitError(
+                    f"Gemini API rate limit (HTTP 429) reached during {stage}. "
+                    "Please wait a few seconds and retry."
+                ) from exc
+            if _is_unavailable_error(exc) and idx < len(candidates) - 1:
+                continue
+            _handle_gemini_exception(exc, stage)
+
+    assert last_exc is not None
+    _handle_gemini_exception(last_exc, stage)
+
+
 def extract_invoice_data(parsed: ParsedDocument) -> ExtractedInvoice:
     """Extract structured invoice JSON using Gemini Structured Outputs (Pydantic schema)."""
     settings = get_settings()
@@ -83,10 +123,12 @@ def extract_invoice_data(parsed: ParsedDocument) -> ExtractedInvoice:
     )
 
     try:
-        response = client.models.generate_content(
-            model=settings.gemini_model,
+        response = _generate_with_fallback(
+            client=client,
+            primary_model=settings.gemini_model,
             contents=contents,
             config=config,
+            stage="invoice extraction",
         )
         if getattr(response, "parsed", None) is not None:
             parsed_obj = response.parsed
@@ -94,6 +136,10 @@ def extract_invoice_data(parsed: ParsedDocument) -> ExtractedInvoice:
                 return parsed_obj
             return ExtractedInvoice.model_validate(parsed_obj)
         return ExtractedInvoice.model_validate_json(response.text)
+    except GeminiRateLimitError:
+        raise
+    except HTTPException:
+        raise
     except Exception as exc:
         _handle_gemini_exception(exc, "invoice extraction")
         raise  # pragma: no cover
@@ -139,10 +185,12 @@ def audit_contract_clauses(
     )
 
     try:
-        response = client.models.generate_content(
-            model=settings.gemini_model,
+        response = _generate_with_fallback(
+            client=client,
+            primary_model=settings.gemini_model,
             contents=prompt,
             config=config,
+            stage="contract clause audit",
         )
         if getattr(response, "parsed", None) is not None:
             result = response.parsed
@@ -161,6 +209,10 @@ def audit_contract_clauses(
             )
             for finding in result.violations
         ]
+    except GeminiRateLimitError:
+        raise
+    except HTTPException:
+        raise
     except Exception as exc:
         _handle_gemini_exception(exc, "contract clause audit")
         raise  # pragma: no cover

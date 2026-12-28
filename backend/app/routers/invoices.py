@@ -3,6 +3,7 @@ import time
 from typing import Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from app.schemas import AuditResponse, ReviewRequest
@@ -28,26 +29,13 @@ def get_purchase_orders():
     return supabase_client.list_pos()
 
 
-@router.post("/invoices/audit", response_model=AuditResponse)
-async def audit_invoice(
-    file: UploadFile = File(...),
-    po_id: str = Form(...),
-):
-    started_at = time.perf_counter()
-
-    filename = file.filename or "invoice.pdf"
-    if not filename.lower().endswith(ALLOWED_EXTENSIONS):
-        raise HTTPException(
-            status_code=400,
-            detail="Unsupported file type. Upload a PDF, PNG, JPG, JPEG, or WEBP invoice.",
-        )
-
-    file_bytes = await file.read()
-    if not file_bytes:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-    if len(file_bytes) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(status_code=400, detail="File exceeds 15 MB limit.")
-
+def _run_audit_pipeline(
+    file_bytes: bytes,
+    filename: str,
+    content_type: str,
+    po_id: str,
+    started_at: float,
+) -> AuditResponse | JSONResponse:
     po = supabase_client.get_po_by_id(po_id)
     if not po:
         raise HTTPException(status_code=404, detail=f"Purchase Order '{po_id}' not found.")
@@ -56,7 +44,7 @@ async def audit_invoice(
     file_url = supabase_client.upload_document(
         file_bytes=file_bytes,
         filename=filename,
-        content_type=file.content_type or "application/pdf",
+        content_type=content_type or "application/pdf",
     )
 
     # Step 2: Parse via PyMuPDF (or fall back to Gemini multimodal for scanned/image docs)
@@ -64,7 +52,7 @@ async def audit_invoice(
         parsed = pdf_parser.parse_document(
             file_bytes=file_bytes,
             filename=filename,
-            content_type=file.content_type or "",
+            content_type=content_type or "",
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -149,6 +137,36 @@ async def audit_invoice(
         duplicate_short_circuited=is_duplicate,
         extraction_mode=extraction_mode,
         audit_duration_ms=audit_duration_ms,
+    )
+
+
+@router.post("/invoices/audit", response_model=AuditResponse)
+async def audit_invoice(
+    file: UploadFile = File(...),
+    po_id: str = Form(...),
+):
+    started_at = time.perf_counter()
+
+    filename = file.filename or "invoice.pdf"
+    if not filename.lower().endswith(ALLOWED_EXTENSIONS):
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file type. Upload a PDF, PNG, JPG, JPEG, or WEBP invoice.",
+        )
+
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(file_bytes) > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(status_code=400, detail="File exceeds 15 MB limit.")
+
+    return await run_in_threadpool(
+        _run_audit_pipeline,
+        file_bytes,
+        filename,
+        file.content_type or "application/pdf",
+        po_id,
+        started_at,
     )
 
 
