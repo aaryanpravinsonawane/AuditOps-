@@ -1,13 +1,14 @@
 import re
 import time
+from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from app.schemas import AuditResponse, ReviewRequest
-from app.services import ai_extractor, pdf_parser, rule_engine, supabase_client
+from app.schemas import AuditResponse, CreatePORequest, ReviewRequest
+from app.services import ai_extractor, auth_service, pdf_parser, rule_engine, supabase_client
 
 
 router = APIRouter(prefix="/api", tags=["Invoices & POs"])
@@ -24,9 +25,34 @@ def _normalize_date(value: Optional[str]) -> Optional[str]:
     return cleaned if ISO_DATE_RE.match(cleaned) else None
 
 
+def _resolve_audit_month(invoice_date: Optional[str]) -> str:
+    if invoice_date and ISO_DATE_RE.match(invoice_date):
+        return invoice_date[:7]
+    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
 @router.get("/pos")
-def get_purchase_orders():
-    return supabase_client.list_pos()
+def get_purchase_orders(current_org: dict = Depends(auth_service.get_current_org)):
+    return supabase_client.list_pos(org_id=current_org["id"])
+
+
+@router.post("/pos")
+def create_purchase_order(
+    payload: CreatePORequest,
+    current_org: dict = Depends(auth_service.get_current_org),
+):
+    return supabase_client.create_po(
+        {
+            "org_id": current_org["id"],
+            "po_number": payload.po_number.strip().upper(),
+            "vendor_name": payload.vendor_name.strip(),
+            "vendor_gstin": payload.vendor_gstin.strip().upper(),
+            "max_amount": round(float(payload.max_amount), 2),
+            "payment_terms": payload.payment_terms.strip(),
+            "contract_text": payload.contract_text.strip(),
+            "file_url": None,
+        }
+    )
 
 
 def _run_audit_pipeline(
@@ -34,11 +60,15 @@ def _run_audit_pipeline(
     filename: str,
     content_type: str,
     po_id: str,
+    org_id: str,
     started_at: float,
 ) -> AuditResponse | JSONResponse:
-    po = supabase_client.get_po_by_id(po_id)
+    po = supabase_client.get_po_by_id(po_id, org_id=org_id)
     if not po:
-        raise HTTPException(status_code=404, detail=f"Purchase Order '{po_id}' not found.")
+        raise HTTPException(
+            status_code=404,
+            detail=f"Purchase Order '{po_id}' not found in your organization workspace.",
+        )
 
     # Step 1: Upload raw invoice to Supabase Storage `documents` bucket
     file_url = supabase_client.upload_document(
@@ -72,10 +102,11 @@ def _run_audit_pipeline(
             },
         )
 
-    # Step 4: Pure Python deterministic Rule Engine + Supabase duplicate lookup
+    # Step 4: Pure Python deterministic Rule Engine + tenant-scoped duplicate lookup
     existing_dup = supabase_client.find_duplicate_invoice(
         invoice_number=extracted.invoice_number,
         vendor_name=extracted.vendor_name,
+        org_id=org_id,
     )
     rule_flags, is_duplicate = rule_engine.run_rule_checks(
         extracted=extracted,
@@ -108,14 +139,17 @@ def _run_audit_pipeline(
     all_flags = rule_flags + clause_flags
     risk_score, status = rule_engine.compute_risk_and_status(all_flags)
     audit_duration_ms = int((time.perf_counter() - started_at) * 1000)
+    normalized_inv_date = _normalize_date(extracted.invoice_date)
 
     invoice_payload = {
+        "org_id": org_id,
         "po_id": po["id"],
         "invoice_number": extracted.invoice_number,
         "vendor_name": extracted.vendor_name,
         "gstin": (extracted.gstin or "").strip().upper() or None,
-        "invoice_date": _normalize_date(extracted.invoice_date),
+        "invoice_date": normalized_inv_date,
         "due_date": _normalize_date(extracted.due_date),
+        "audit_month": _resolve_audit_month(normalized_inv_date),
         "grand_total": round(float(extracted.grand_total), 2),
         "extracted_json": extracted.model_dump(),
         "risk_score": risk_score,
@@ -144,6 +178,7 @@ def _run_audit_pipeline(
 async def audit_invoice(
     file: UploadFile = File(...),
     po_id: str = Form(...),
+    current_org: dict = Depends(auth_service.get_current_org),
 ):
     started_at = time.perf_counter()
 
@@ -166,33 +201,58 @@ async def audit_invoice(
         filename,
         file.content_type or "application/pdf",
         po_id,
+        current_org["id"],
         started_at,
     )
 
 
 @router.get("/invoices")
-def list_invoices(status: Optional[str] = Query(None)):
-    return supabase_client.list_invoices(status=status)
+def list_invoices(
+    status: Optional[str] = Query(None),
+    month: Optional[str] = Query(None),
+    current_org: dict = Depends(auth_service.get_current_org),
+):
+    return supabase_client.list_invoices(
+        status=status,
+        org_id=current_org["id"],
+        month=month,
+    )
 
 
 @router.get("/invoices/{invoice_id}")
-def get_invoice(invoice_id: str):
-    detail = supabase_client.get_invoice_detail(invoice_id)
+def get_invoice(
+    invoice_id: str,
+    current_org: dict = Depends(auth_service.get_current_org),
+):
+    detail = supabase_client.get_invoice_detail(invoice_id, org_id=current_org["id"])
     if not detail:
         raise HTTPException(status_code=404, detail=f"Invoice '{invoice_id}' not found.")
     return detail
 
 
 @router.post("/invoices/{invoice_id}/review")
-def submit_review(invoice_id: str, payload: ReviewRequest):
+def submit_review(
+    invoice_id: str,
+    payload: ReviewRequest,
+    current_org: dict = Depends(auth_service.get_current_org),
+):
     return supabase_client.record_review(
         invoice_id=invoice_id,
         reviewer_email=payload.reviewer_email,
         action=payload.action,
         comment=payload.comment,
+        org_id=current_org["id"],
     )
 
 
 @router.get("/audit-logs")
-def get_audit_logs(search: Optional[str] = Query(None)):
-    return supabase_client.list_audit_logs(search=search)
+def get_audit_logs(
+    search: Optional[str] = Query(None),
+    month: Optional[str] = Query(None),
+    current_org: dict = Depends(auth_service.get_current_org),
+):
+    return supabase_client.list_audit_logs(
+        search=search,
+        org_id=current_org["id"],
+        month=month,
+    )

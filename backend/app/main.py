@@ -2,15 +2,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routers import analytics, invoices
+from app.routers import analytics, auth, invoices
 
 
 settings = get_settings()
 
 app = FastAPI(
     title="AuditOps API",
-    description="Enterprise AI Invoice & Contract Compliance Auditor (Hybrid Intelligence)",
-    version="1.0.0",
+    description="Enterprise Multi-Industry AI Invoice & Contract Compliance Auditor",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -22,6 +22,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
 app.include_router(invoices.router)
 app.include_router(analytics.router)
 

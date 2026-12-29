@@ -96,3 +96,37 @@ class AuditResponse(BaseModel):
     duplicate_short_circuited: bool = False
     extraction_mode: Literal["TEXT_PYMUPDF", "MULTIMODAL_GEMINI"] = "TEXT_PYMUPDF"
     audit_duration_ms: int
+
+
+class RegisterRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120, description="Organization / company name")
+    industry: str = Field(..., min_length=2, description="Industry vertical")
+    email: str = Field(..., min_length=5, description="Work email for login")
+    password: str = Field(..., min_length=6, description="Account password")
+
+    @field_validator("name", "industry", "email")
+    @classmethod
+    def strip_required(cls, value: str) -> str:
+        s = value.strip()
+        if not s:
+            raise ValueError("Field cannot be blank")
+        return s
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=5)
+    password: str = Field(..., min_length=1)
+
+    @field_validator("email")
+    @classmethod
+    def strip_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class CreatePORequest(BaseModel):
+    po_number: str = Field(..., min_length=3, max_length=40)
+    vendor_name: str = Field(..., min_length=2, max_length=140)
+    vendor_gstin: str = Field(..., min_length=15, max_length=15)
+    max_amount: float = Field(..., gt=0)
+    payment_terms: str = Field(default="Net-30 Days", min_length=2)
+    contract_text: str = Field(..., min_length=10)

@@ -61,31 +61,77 @@ def upload_document(file_bytes: bytes, filename: str, content_type: str) -> str:
         ) from exc
 
 
-def list_pos() -> list[dict[str, Any]]:
-    client = get_supabase_client()
-    res = client.table("contracts_pos").select("*").order("created_at", desc=True).execute()
-    return res.data or []
+# ---------- Organizations (Multi-Tenant Auth) ----------
 
-
-def get_po_by_id(po_id: str) -> Optional[dict[str, Any]]:
+def get_org_by_email(email: str) -> Optional[dict[str, Any]]:
     client = get_supabase_client()
-    res = client.table("contracts_pos").select("*").eq("id", po_id).limit(1).execute()
+    res = client.table("organizations").select("*").eq("email", email.strip().lower()).limit(1).execute()
     return res.data[0] if res.data else None
 
 
-def find_duplicate_invoice(invoice_number: str, vendor_name: str) -> Optional[dict[str, Any]]:
-    """Case-insensitive duplicate lookup for matching invoice_number + vendor_name."""
+def get_org_by_id(org_id: str) -> Optional[dict[str, Any]]:
+    client = get_supabase_client()
+    res = client.table("organizations").select("*").eq("id", org_id).limit(1).execute()
+    return res.data[0] if res.data else None
+
+
+def create_organization(payload: dict[str, Any]) -> dict[str, Any]:
+    client = get_supabase_client()
+    res = client.table("organizations").insert(payload).execute()
+    if not res.data:
+        raise HTTPException(status_code=500, detail="Failed to create organization workspace.")
+    return res.data[0]
+
+
+# ---------- Purchase Orders ----------
+
+def list_pos(org_id: Optional[str] = None) -> list[dict[str, Any]]:
+    client = get_supabase_client()
+    query = client.table("contracts_pos").select("*").order("created_at", desc=True)
+    if org_id:
+        query = query.eq("org_id", org_id)
+    res = query.execute()
+    return res.data or []
+
+
+def get_po_by_id(po_id: str, org_id: Optional[str] = None) -> Optional[dict[str, Any]]:
+    client = get_supabase_client()
+    query = client.table("contracts_pos").select("*").eq("id", po_id)
+    if org_id:
+        query = query.eq("org_id", org_id)
+    res = query.limit(1).execute()
+    return res.data[0] if res.data else None
+
+
+def create_po(payload: dict[str, Any]) -> dict[str, Any]:
+    client = get_supabase_client()
+    res = client.table("contracts_pos").insert(payload).execute()
+    if not res.data:
+        raise HTTPException(status_code=500, detail="Failed to create Purchase Order.")
+    return res.data[0]
+
+
+# ---------- Invoices & Audit Flags ----------
+
+def find_duplicate_invoice(
+    invoice_number: str,
+    vendor_name: str,
+    org_id: Optional[str] = None,
+) -> Optional[dict[str, Any]]:
+    """Case-insensitive duplicate lookup scoped within the organization."""
     if not invoice_number or not vendor_name:
         return None
     inv_norm = invoice_number.strip().lower()
     ven_norm = vendor_name.strip().lower()
     client = get_supabase_client()
-    res = (
+    query = (
         client.table("invoices")
-        .select("id, invoice_number, vendor_name, grand_total, status, created_at")
+        .select("id, invoice_number, vendor_name, grand_total, status, created_at, org_id")
         .ilike("invoice_number", invoice_number.strip())
-        .execute()
     )
+    if org_id:
+        query = query.eq("org_id", org_id)
+    res = query.execute()
     for row in res.data or []:
         existing_inv = (row.get("invoice_number") or "").strip().lower()
         existing_ven = (row.get("vendor_name") or "").strip().lower()
@@ -113,30 +159,51 @@ def create_invoice_with_flags(
     return invoice_row, saved_flags
 
 
-def list_invoices(status: Optional[str] = None) -> list[dict[str, Any]]:
+def _derive_month(row: dict[str, Any]) -> str:
+    m = row.get("audit_month")
+    if m and isinstance(m, str) and len(m) >= 7:
+        return m[:7]
+    for field in ("invoice_date", "created_at"):
+        val = str(row.get(field) or "")
+        if len(val) >= 7 and val[4] == "-":
+            return val[:7]
+    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
+def list_invoices(
+    status: Optional[str] = None,
+    org_id: Optional[str] = None,
+    month: Optional[str] = None,
+) -> list[dict[str, Any]]:
     client = get_supabase_client()
     query = (
         client.table("invoices")
         .select("*, audit_flags(*), contracts_pos(po_number, vendor_name, vendor_gstin, max_amount, payment_terms)")
         .order("created_at", desc=True)
     )
+    if org_id:
+        query = query.eq("org_id", org_id)
     if status and status.upper() != "ALL":
         query = query.eq("status", status.upper())
     res = query.execute()
-    return res.data or []
+    rows = res.data or []
+    if month and month.upper() != "ALL":
+        rows = [r for r in rows if _derive_month(r) == month]
+    return rows
 
 
-def get_invoice_detail(invoice_id: str) -> Optional[dict[str, Any]]:
+def get_invoice_detail(invoice_id: str, org_id: Optional[str] = None) -> Optional[dict[str, Any]]:
     client = get_supabase_client()
-    res = (
+    query = (
         client.table("invoices")
         .select(
             "*, audit_flags(*), audit_logs(*), contracts_pos(id, po_number, vendor_name, vendor_gstin, max_amount, payment_terms, contract_text)"
         )
         .eq("id", invoice_id)
-        .limit(1)
-        .execute()
     )
+    if org_id:
+        query = query.eq("org_id", org_id)
+    res = query.limit(1).execute()
     if not res.data:
         return None
     record = res.data[0]
@@ -154,11 +221,15 @@ def record_review(
     reviewer_email: str,
     action: str,
     comment: str,
+    org_id: Optional[str] = None,
 ) -> dict[str, Any]:
     client = get_supabase_client()
-    existing = client.table("invoices").select("id, status").eq("id", invoice_id).limit(1).execute()
+    query = client.table("invoices").select("id, status, org_id").eq("id", invoice_id)
+    if org_id:
+        query = query.eq("org_id", org_id)
+    existing = query.limit(1).execute()
     if not existing.data:
-        raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found.")
+        raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found in this workspace.")
 
     status_map = {
         "APPROVED": "APPROVED",
@@ -167,18 +238,16 @@ def record_review(
     }
     new_status = status_map[action]
 
-    log_res = (
-        client.table("audit_logs")
-        .insert(
-            {
-                "invoice_id": invoice_id,
-                "reviewer_email": reviewer_email,
-                "action": action,
-                "comment": comment,
-            }
-        )
-        .execute()
-    )
+    log_payload: dict[str, Any] = {
+        "invoice_id": invoice_id,
+        "reviewer_email": reviewer_email,
+        "action": action,
+        "comment": comment,
+    }
+    if org_id:
+        log_payload["org_id"] = org_id
+
+    log_res = client.table("audit_logs").insert(log_payload).execute()
     log_row = log_res.data[0] if log_res.data else {}
 
     inv_res = (
@@ -192,15 +261,29 @@ def record_review(
     return {"invoice": inv_row, "audit_log": log_row}
 
 
-def list_audit_logs(search: Optional[str] = None) -> list[dict[str, Any]]:
+def list_audit_logs(
+    search: Optional[str] = None,
+    org_id: Optional[str] = None,
+    month: Optional[str] = None,
+) -> list[dict[str, Any]]:
     client = get_supabase_client()
-    res = (
+    query = (
         client.table("audit_logs")
-        .select("*, invoices(invoice_number, vendor_name, grand_total, status)")
+        .select("*, invoices(invoice_number, vendor_name, grand_total, status, audit_month, invoice_date, created_at)")
         .order("created_at", desc=True)
-        .execute()
     )
+    if org_id:
+        query = query.eq("org_id", org_id)
+    res = query.execute()
     logs = res.data or []
+
+    if month and month.upper() != "ALL":
+        logs = [
+            row
+            for row in logs
+            if _derive_month(row.get("invoices") or {"created_at": row.get("created_at")}) == month
+        ]
+
     if not search:
         return logs
 

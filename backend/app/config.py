@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     supabase_key: str = ""
     supabase_bucket: str = "documents"
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
+    auth_secret_key: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

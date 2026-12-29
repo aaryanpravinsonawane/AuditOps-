@@ -50,7 +50,7 @@ function initials(email = '') {
   return name.slice(0, 2).toUpperCase()
 }
 
-export default function AuditLogs({ onSelectInvoice }) {
+export default function AuditLogs({ selectedMonth = 'ALL', onSelectInvoice }) {
   const [logs, setLogs] = useState([])
   const [search, setSearch] = useState('')
   const [actionFilter, setActionFilter] = useState('ALL')
@@ -61,7 +61,8 @@ export default function AuditLogs({ onSelectInvoice }) {
     setLoading(true)
     setError('')
     try {
-      const { data } = await api.get('/api/audit-logs')
+      const params = selectedMonth !== 'ALL' ? { month: selectedMonth } : {}
+      const { data } = await api.get('/api/audit-logs', { params })
       setLogs(data || [])
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to load immutable audit logs.')
@@ -72,7 +73,7 @@ export default function AuditLogs({ onSelectInvoice }) {
 
   useEffect(() => {
     fetchLogs()
-  }, [])
+  }, [selectedMonth])
 
   const counts = {
     total: logs.length,

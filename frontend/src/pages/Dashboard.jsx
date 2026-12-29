@@ -26,7 +26,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import api, { formatDateTime, formatDuration, formatINR } from '../api/client'
+import api, { formatDateTime, formatDuration, formatINR, formatMonthLabel } from '../api/client'
 import {
   AnimatedNumber,
   EASE_PREMIUM,
@@ -74,7 +74,7 @@ function GlassTooltip({ active, payload, label, suffix = '' }) {
   )
 }
 
-export default function Dashboard({ onNavigate, onSelectInvoice }) {
+export default function Dashboard({ organization, selectedMonth = 'ALL', onSelectMonth, onNavigate, onSelectInvoice }) {
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -83,7 +83,8 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
     setLoading(true)
     setError('')
     try {
-      const { data } = await api.get('/api/analytics/summary')
+      const params = selectedMonth !== 'ALL' ? { month: selectedMonth } : {}
+      const { data } = await api.get('/api/analytics/summary', { params })
       setSummary(data)
     } catch (err) {
       setError(
@@ -97,7 +98,7 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
 
   useEffect(() => {
     fetchSummary()
-  }, [])
+  }, [selectedMonth, organization?.id])
 
   const kpis = [
     {
@@ -151,6 +152,7 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
   ]
 
   const riskTrendData = summary?.risk_trend || []
+  const monthlyData = summary?.monthly_breakdown || []
 
   return (
     <motion.div
@@ -165,14 +167,16 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 text-[11px] font-medium text-emerald-400">
               <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span className="uppercase tracking-[0.12em]">Live Accounts Payable Guardrail</span>
+              <span className="uppercase tracking-[0.12em]">
+                {organization?.industry || 'Enterprise'} · {formatMonthLabel(selectedMonth)}
+              </span>
             </div>
             <h1 className="mt-2.5 text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl lg:text-[32px]">
-              Financial Compliance Command Center
+              {organization?.name || 'Financial Compliance Command Center'}
             </h1>
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-400">
-              Automated Indian GST invoice verification pairing deterministic Python controls
-              with semantic Gemini contract clause intelligence.
+              {organization?.compliance_focus ||
+                'Automated Indian GST invoice verification pairing deterministic Python controls with semantic Gemini contract clause intelligence.'}
             </p>
           </div>
 
@@ -399,6 +403,73 @@ export default function Dashboard({ onNavigate, onSelectInvoice }) {
           )}
         </SpotlightCard>
       </motion.div>
+
+      {/* Monthly Audits Cycle Breakdown */}
+      {monthlyData.length > 0 && (
+        <motion.div variants={STAGGER_ITEM} className="panel overflow-hidden p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[13.5px] font-semibold tracking-tight text-white">
+                Monthly Audit Cycles
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Click any month pill to filter KPIs, Review Queue, and Audit Logs
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => onSelectMonth?.('ALL')}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                  selectedMonth === 'ALL'
+                    ? 'border-zinc-200 bg-zinc-100 text-zinc-950'
+                    : 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-white'
+                }`}
+              >
+                All Months
+              </button>
+              {monthlyData.map((m) => (
+                <button
+                  key={m.month}
+                  onClick={() => onSelectMonth?.(m.month)}
+                  className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+                    selectedMonth === m.month
+                      ? 'border-[#d4c29a]/60 bg-[#d4c29a]/15 text-[#e4d5b2]'
+                      : 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {m.label} ({m.audited})
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {monthlyData.map((m) => (
+              <div
+                key={m.month}
+                onClick={() => onSelectMonth?.(m.month)}
+                className={`panel-subtle cursor-pointer p-3.5 transition hover:border-white/20 ${
+                  selectedMonth === m.month ? 'border-[#d4c29a]/50' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-white">{m.label}</span>
+                  <span className="font-mono text-[10.5px] text-zinc-400">
+                    {m.audited} audited
+                  </span>
+                </div>
+                <div className="mt-2 font-mono text-sm font-semibold text-emerald-300 tabular-nums">
+                  {formatINR(m.blocked_inr)} blocked
+                </div>
+                <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-500 tabular-nums">
+                  <span>Spend {formatINR(m.spend_inr)}</span>
+                  <span className="text-amber-300">{m.flagged} flagged</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      )}
 
       {/* Risk Trend Trajectory */}
       {riskTrendData.length > 0 && (

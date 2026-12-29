@@ -33,7 +33,7 @@ function isImageUrl(url = '') {
   return /\.(png|jpe?g|webp)(\?|$)/i.test(url)
 }
 
-export default function ReviewQueue({ initialInvoiceId, onQueueUpdated }) {
+export default function ReviewQueue({ selectedMonth = 'ALL', initialInvoiceId, onQueueUpdated }) {
   const [invoices, setInvoices] = useState([])
   const [filter, setFilter] = useState('ALL')
   const [selectedId, setSelectedId] = useState(initialInvoiceId || '')
@@ -48,7 +48,9 @@ export default function ReviewQueue({ initialInvoiceId, onQueueUpdated }) {
   const loadList = async (statusKey = filter) => {
     setLoadingList(true)
     try {
-      const params = statusKey !== 'ALL' ? { status: statusKey } : {}
+      const params = {}
+      if (statusKey !== 'ALL') params.status = statusKey
+      if (selectedMonth !== 'ALL') params.month = selectedMonth
       const { data } = await api.get('/api/invoices', { params })
       const rows = data || []
       setInvoices(rows)
@@ -90,7 +92,7 @@ export default function ReviewQueue({ initialInvoiceId, onQueueUpdated }) {
 
   useEffect(() => {
     loadList(filter)
-  }, [filter])
+  }, [filter, selectedMonth])
 
   useEffect(() => {
     if (initialInvoiceId) setSelectedId(initialInvoiceId)
@@ -314,7 +316,7 @@ export default function ReviewQueue({ initialInvoiceId, onQueueUpdated }) {
                 </div>
               )}
 
-              <SpotlightCard className="p-5">
+              <SpotlightCard className="shrink-0 p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -370,7 +372,7 @@ export default function ReviewQueue({ initialInvoiceId, onQueueUpdated }) {
                 </div>
               </SpotlightCard>
 
-              <div className="panel p-5">
+              <div className="panel shrink-0 p-5">
                 <h2 className="mb-3 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-zinc-300">
                   <AlertOctagon className="h-3.5 w-3.5 text-amber-400" />
                   Compliance Findings ({flags.length})
@@ -418,7 +420,7 @@ export default function ReviewQueue({ initialInvoiceId, onQueueUpdated }) {
                 )}
               </div>
 
-              <div className="panel overflow-hidden">
+              <div className="panel shrink-0 overflow-hidden">
                 <div className="border-b border-white/[0.06] px-5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-zinc-300">
                   Extracted Line Items
                 </div>
@@ -490,7 +492,7 @@ export default function ReviewQueue({ initialInvoiceId, onQueueUpdated }) {
                 </div>
               </div>
 
-              <div className="panel p-5">
+              <div className="panel shrink-0 p-5">
                 <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-zinc-300">
                   Finance Manager Decision
                 </h2>
