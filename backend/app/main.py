@@ -1,5 +1,7 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from postgrest.exceptions import APIError as PostgrestAPIError
 
 from app.config import get_settings
 from app.routers import analytics, auth, invoices
@@ -21,6 +23,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(PostgrestAPIError)
+def handle_postgrest_error(_request: Request, exc: PostgrestAPIError):
+    return JSONResponse(
+        status_code=502,
+        content={"detail": f"Supabase query error: {exc.message or str(exc)}"},
+    )
 
 app.include_router(auth.router)
 app.include_router(invoices.router)

@@ -96,6 +96,12 @@ export default function Login({ onAuthSuccess }) {
       saveAuthSession(data.token, data.organization)
       onAuthSuccess(data.organization)
     } catch (err) {
+      if (!err.response) {
+        setError(
+          'Cannot reach the backend API. If running on Vercel, set VITE_API_URL to your Render URL and redeploy (or start your local backend on :8000).',
+        )
+        return
+      }
       const detail = err.response?.data?.detail || ''
       if (detail.includes('organizations') || detail.includes('PGRST205')) {
         setError(

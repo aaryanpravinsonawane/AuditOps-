@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,21 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @field_validator("gemini_api_key", "gemini_model", "supabase_key", "auth_secret_key", mode="before")
+    @classmethod
+    def strip_env_strings(cls, value: str) -> str:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("supabase_url", mode="before")
+    @classmethod
+    def normalize_supabase_url(cls, value: str) -> str:
+        if not isinstance(value, str):
+            return value
+        cleaned = value.strip().rstrip("/")
+        if cleaned.endswith("/rest/v1"):
+            cleaned = cleaned[: -len("/rest/v1")]
+        return cleaned.rstrip("/")
 
     @property
     def cors_origin_list(self) -> list[str]:
